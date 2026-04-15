@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Дайджест дилеров - HTML</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b0b0d;
+      color: #f2f2f2;
+    }
+    .app {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: #15151b;
+      border: 1px solid #2a2a33;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .btn, label.btn {
+      background: #2a4dff;
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 14px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn.secondary { background: #2a2a33; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    input[type="file"] { display: none; }
+    .status { font-size: 14px; color: #c7c7cf; }
+    .stage {
+      background: #09090b;
+      border: 1px solid #2a2a33;
+      border-radius: 12px;
+      min-height: 70vh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    .slide-wrap {
+      width: min(96vw, 1200px);
+      aspect-ratio: 16 / 9;
+      background: #000;
+      position: relative;
+    }
+    .slide-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+    }
+    .counter {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(0,0,0,.55);
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="toolbar">
+      <label class="btn" for="pdfInput">Загрузить исходный PDF</label>
+      <input id="pdfInput" type="file" accept=".pdf,application/pdf">
+      <button id="prevBtn" class="btn secondary">Назад</button>
+      <button id="nextBtn" class="btn secondary">Вперед</button>
+      <button id="exportBtn" class="btn secondary">Выгрузить данные дайджеста (JSON)</button>
+      <span id="status" class="status">Инициализация...</span>
+    </div>
+
+    <div class="stage">
+      <div class="slide-wrap">
+        <canvas id="slideCanvas"></canvas>
+        <div id="counter" class="counter">0 / 0</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/pdfjs-dist@4.4.168/build/pdf.min.mjs" type="module"></script>
+  <script type="module">
+    import * as pdfjsLib from "https://unpkg.com/pdfjs-dist@4.4.168/build/pdf.min.mjs";
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://unpkg.com/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs";
+
+    const state = {
+      pdf: null,
+      page: 1,
+      total: 0,
+      sourceName: "source/Отчет по дилерам март26 Мск.pdf",
+      renderedAt: null
+    };
+
+    const statusEl = document.getElementById("status");
+    const counterEl = document.getElementById("counter");
+    const canvas = document.getElementById("slideCanvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const pdfInput = document.getElementById("pdfInput");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const exportBtn = document.getElementById("exportBtn");
+
+    function setStatus(text) {
+      statusEl.textContent = text;
+    }
+
+    function clampPage() {
+      if (!state.total) return;
+      if (state.page < 1) state.page = 1;
+      if (state.page > state.total) state.page = state.total;
+    }
+
+    async function renderPage(pageNumber) {
+      if (!state.pdf) return;
+      const page = await state.pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: 2 });
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      counterEl.textContent = `${state.page} / ${state.total}`;
+      setStatus(`Показан слайд ${state.page} из ${state.total}`);
+    }
+
+    async function openPdfFromBytes(bytes, sourceName) {
+      setStatus("Собираю дайджест из файла...");
+      const loadingTask = pdfjsLib.getDocument({ data: bytes });
+      state.pdf = await loadingTask.promise;
+      state.total = state.pdf.numPages;
+      state.page = 1;
+      state.sourceName = sourceName;
+      state.renderedAt = new Date().toISOString();
+      await renderPage(state.page);
+    }
+
+    async function openDefaultPdf() {
+      if (location.protocol === "file:") {
+        setStatus("Откройте PDF через кнопку загрузки (режим file://)");
+        return;
+      }
+      setStatus("Загружаю прототип...");
+      const res = await fetch("source/Отчет по дилерам март26 Мск.pdf");
+      if (!res.ok) throw new Error("Не удалось загрузить исходный PDF рядом с HTML");
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      await openPdfFromBytes(bytes, "Отчет по дилерам март26 Мск.pdf");
+    }
+
+    async function exportDigestData() {
+      if (!state.pdf) return;
+      setStatus("Подготовка JSON выгрузки...");
+      const slides = [];
+      for (let i = 1; i <= state.total; i++) {
+        const page = await state.pdf.getPage(i);
+        const vp = page.getViewport({ scale: 1 });
+        slides.push({
+          slide: i,
+          width: Math.round(vp.width),
+          height: Math.round(vp.height)
+        });
+      }
+
+      const payload = {
+        title: "Дайджест дилеров",
+        sourceName: state.sourceName,
+        generatedAt: new Date().toISOString(),
+        renderedAt: state.renderedAt,
+        slidesCount: state.total,
+        slides
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "digest-data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus("JSON выгружен");
+    }
+
+    prevBtn.addEventListener("click", async () => {
+      if (!state.pdf) return;
+      state.page -= 1;
+      clampPage();
+      await renderPage(state.page);
+    });
+
+    nextBtn.addEventListener("click", async () => {
+      if (!state.pdf) return;
+      state.page += 1;
+      clampPage();
+      await renderPage(state.page);
+    });
+
+    window.addEventListener("keydown", async (e) => {
+      if (!state.pdf) return;
+      if (e.key === "ArrowRight") {
+        state.page += 1;
+        clampPage();
+        await renderPage(state.page);
+      } else if (e.key === "ArrowLeft") {
+        state.page -= 1;
+        clampPage();
+        await renderPage(state.page);
+      }
+    });
+
+    pdfInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await openPdfFromBytes(bytes, file.name);
+    });
+
+    exportBtn.addEventListener("click", exportDigestData);
+
+    try {
+      await openDefaultPdf();
+      setStatus("Готово. Можно листать слайды и выгружать данные.");
+    } catch (err) {
+      setStatus(`Ошибка: ${err.message}`);
+    }
+  </script>
+</body>
+</html>

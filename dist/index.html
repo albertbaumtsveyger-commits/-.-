@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Дайджест дилеров</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0c0e14;
+      color: #e7ecff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .app { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    .meta { color: #9ea9d6; font-size: 14px; }
+    .controls { display: flex; gap: 8px; margin-bottom: 12px; }
+    button {
+      background: #1d274f; color: #fff; border: 1px solid #44518a;
+      border-radius: 8px; padding: 8px 12px; cursor: pointer;
+    }
+    .deck {
+      background: radial-gradient(circle at top left, #23316c, #151a2f);
+      border: 1px solid #3f4a7f;
+      border-radius: 14px;
+      min-height: 70vh;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    h1 { margin: 0 0 10px; font-size: 34px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .card {
+      background: rgba(12,16,36,.5);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .label { color: #aeb9e3; font-size: 13px; }
+    .value { font-size: 30px; font-weight: 700; margin-top: 8px; }
+    .footer { color: #9ea9d6; font-size: 13px; margin-top: 14px; }
+    .warn { color: #ffd69f; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div>
+        <strong>HTML-дайджест</strong>
+        <div id="meta" class="meta"></div>
+      </div>
+      <div class="meta" id="counter">0 / 0</div>
+    </div>
+    <div class="controls">
+      <button id="prevBtn">Назад</button>
+      <button id="nextBtn">Вперед</button>
+      <button id="exportBtn">Выгрузить JSON</button>
+    </div>
+    <div id="deck" class="deck"></div>
+  </div>
+  <script>
+    const state = { data: null, slideIndex: 0 };
+    const deck = document.getElementById("deck");
+    const meta = document.getElementById("meta");
+    const counter = document.getElementById("counter");
+
+    function metricById(id) {
+      return state.data.metrics.find((m) => m.id === id);
+    }
+
+    function render() {
+      if (!state.data) return;
+      const slide = state.data.slides[state.slideIndex];
+      const metrics = slide.items.map(metricById).filter(Boolean);
+      counter.textContent = `${state.slideIndex + 1} / ${state.data.slides.length}`;
+      meta.textContent = `Месяц: ${state.data.month} | Обновлено: ${new Date(state.data.generatedAt).toLocaleString("ru-RU")}`;
+      deck.innerHTML = `
+        <div>
+          <h1>${slide.title}</h1>
+          <div class="grid">
+            ${metrics.map((m) => `
+              <div class="card">
+                <div class="label">${m.label}</div>
+                <div class="value">${m.displayValue}</div>
+              </div>
+            `).join("")}
+          </div>
+          ${state.data.missingSources.length ? `<div class="warn">Не найдены источники: ${state.data.missingSources.join("; ")}</div>` : ""}
+        </div>
+        <div class="footer">Источник: папка ${state.data.inputFolder}</div>
+      `;
+    }
+
+    async function loadData() {
+      const res = await fetch("./data.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("Файл data.json не найден. Сначала запустите сборку.");
+      state.data = await res.json();
+      state.slideIndex = 0;
+      render();
+    }
+
+    document.getElementById("prevBtn").onclick = () => {
+      if (!state.data) return;
+      state.slideIndex = Math.max(0, state.slideIndex - 1);
+      render();
+    };
+    document.getElementById("nextBtn").onclick = () => {
+      if (!state.data) return;
+      state.slideIndex = Math.min(state.data.slides.length - 1, state.slideIndex + 1);
+      render();
+    };
+    document.getElementById("exportBtn").onclick = () => {
+      if (!state.data) return;
+      const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `digest-${state.data.month}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    loadData().catch((e) => {
+      deck.innerHTML = `<div><h1>Ошибка загрузки</h1><div class="warn">${e.message}</div></div>`;
+    });
+  </script>
+</body>
+</html>

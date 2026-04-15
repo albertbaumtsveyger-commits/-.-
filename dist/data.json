@@ -1,0 +1,69 @@
+{
+  "month": "2026-04",
+  "generatedAt": "2026-04-15T12:26:24.693337+00:00",
+  "inputFolder": "/Users/albertbaum/digest-march26/input/2026-04",
+  "missingSources": [
+    "total_leads: файл с частью имени 'Лиды' не найден",
+    "calls_total: файл с частью имени 'Звонки' не найден",
+    "conversion_rate: файл с частью имени 'Конверсия' не найден",
+    "revenue_total: файл с частью имени 'Выручка' не найден"
+  ],
+  "metrics": [
+    {
+      "id": "total_leads",
+      "label": "Всего лидов",
+      "type": "number",
+      "value": null,
+      "displayValue": "n/a",
+      "source": null
+    },
+    {
+      "id": "calls_total",
+      "label": "Всего звонков",
+      "type": "number",
+      "value": null,
+      "displayValue": "n/a",
+      "source": null
+    },
+    {
+      "id": "conversion_rate",
+      "label": "Конверсия",
+      "type": "percent",
+      "value": null,
+      "displayValue": "n/a",
+      "source": null
+    },
+    {
+      "id": "revenue_total",
+      "label": "Выручка",
+      "type": "currency",
+      "value": null,
+      "displayValue": "n/a",
+      "source": null
+    }
+  ],
+  "slides": [
+    {
+      "id": "overview",
+      "title": "Дайджест дилеров - 2026-04",
+      "items": [
+        "total_leads",
+        "calls_total"
+      ]
+    },
+    {
+      "id": "efficiency",
+      "title": "Эффективность",
+      "items": [
+        "conversion_rate"
+      ]
+    },
+    {
+      "id": "finance",
+      "title": "Финансовые показатели",
+      "items": [
+        "revenue_total"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "metrics": [
+    {
+      "id": "total_leads",
+      "label": "Всего лидов",
+      "file_contains": "Лиды",
+      "sheet": "Лист1",
+      "cell": "B2",
+      "type": "number"
+    },
+    {
+      "id": "calls_total",
+      "label": "Всего звонков",
+      "file_contains": "Звонки",
+      "sheet": "Лист1",
+      "cell": "B2",
+      "type": "number"
+    },
+    {
+      "id": "conversion_rate",
+      "label": "Конверсия",
+      "file_contains": "Конверсия",
+      "sheet": "Лист1",
+      "cell": "B2",
+      "type": "percent"
+    },
+    {
+      "id": "revenue_total",
+      "label": "Выручка",
+      "file_contains": "Выручка",
+      "sheet": "Лист1",
+      "cell": "B2",
+      "type": "currency"
+    }
+  ]
+}
